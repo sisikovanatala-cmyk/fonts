@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Генератор шрифтов</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --bg-color: var(--tg-theme-bg-color, #ffffff);
+            --secondary-bg: var(--tg-theme-secondary-bg-color, #f4f4f5);
+            --text-color: var(--tg-theme-text-color, #000000);
+            --hint-color: var(--tg-theme-hint-color, #707579);
+            --btn-color: var(--tg-theme-button-color, #3390ec);
+            --btn-text: var(--tg-theme-button-text-color, #ffffff);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 16px;
+            box-sizing: border-box;
+        }
+
+        h2 {
+            margin: 0 0 12px 0;
+            font-size: 20px;
+            text-align: center;
+        }
+
+        .input-box {
+            position: sticky;
+            top: 0;
+            background-color: var(--bg-color);
+            padding-bottom: 12px;
+            z-index: 10;
+        }
+
+        input {
+            width: 100%;
+            padding: 14px;
+            font-size: 16px;
+            border-radius: 12px;
+            border: 1px solid var(--hint-color);
+            background-color: var(--secondary-bg);
+            color: var(--text-color);
+            box-sizing: border-box;
+            outline: none;
+        }
+
+        input:focus {
+            border-color: var(--btn-color);
+        }
+
+        .hint {
+            font-size: 12px;
+            color: var(--hint-color);
+            margin-top: 6px;
+            text-align: center;
+        }
+
+        .list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .card {
+            background-color: var(--secondary-bg);
+            padding: 14px;
+            border-radius: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .font-preview {
+            font-size: 17px;
+            word-break: break-word;
+            line-height: 1.4;
+        }
+
+        .font-name {
+            font-size: 11px;
+            color: var(--hint-color);
+            margin-bottom: 4px;
+        }
+
+        .copy-btn {
+            background-color: var(--btn-color);
+            color: var(--btn-text);
+            border: none;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: opacity 0.2s;
+        }
+
+        .copy-btn:active {
+            opacity: 0.7;
+        }
+    </style>
+</head>
+<body>
+
+    <h2>✨ Красивые шрифты</h2>
+
+    <div class="input-box">
+        <input type="text" id="userInput" placeholder="Введи ник или текст..." oninput="renderFonts()">
+        <div class="hint">Кириллица лучше всего работает в рамках и декоре, латиница — во всех стилях</div>
+    </div>
+
+    <div class="list" id="fontsList"></div>
+
+    <script>
+        const tg = window.Telegram && window.Telegram.WebApp;
+        if (tg) {
+            tg.ready();
+            tg.expand();
+        }
+
+        const baseAlpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+        
+        const styles = [
+            {
+                name: "Жирный (Serif)",
+                map: "𝐀𝐁𝐂𝐃𝐄𝐅𝐆𝐇𝐈𝐉𝐊𝐋𝐌𝐍𝐎𝐏𝐐𝐑𝐒𝐓𝐔𝐕𝐖𝐗𝐘𝐙𝐚𝐛𝐜𝐝𝐞𝐟𝐠𝐡𝐢𝐣𝐤𝐥𝐦𝐧𝐨𝐩𝐪𝐫𝐬𝐭𝐮𝐯𝐰𝐱𝐲𝐳𝟎𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗"
+            },
+            {
+                name: "Курсив (Italic)",
+                map: "𝐴𝐵𝐶𝐷𝐸𝐹𝐺𝐻𝐼𝐽𝐾𝐿𝑀𝑁𝑂𝑃𝑄𝑅𝑆𝑇𝑈𝑉𝑊𝑋𝑌𝑍𝑎𝑏𝑐𝑑𝑒𝑓𝑔ℎ𝑖𝑗𝑘𝑙𝑚𝑛𝑜𝑝𝑞𝑟𝑠𝑡𝑢𝑣𝑤𝑥𝑦𝑧0123456789"
+            },
+            {
+                name: "Рукописный (Script)",
+                map: "𝓐𝓑𝓒𝓓𝓔𝓕𝓖𝓗𝓘𝓙𝓚𝓛𝓜𝓝𝓞𝓟𝓠𝓡𝓢𝓣𝓤𝓥𝓦𝓧𝓨𝓩𝓪𝓫𝓬𝓭𝓮𝓯𝓰𝓱𝓲𝓳𝓴𝓵𝓶𝓷𝓸𝓹𝓺𝓻𝓼𝓽𝓾𝓿𝔀𝔁𝔂𝔃0123456789"
+            },
+            {
+                name: "Готический (Fraktur)",
+                map: "𝔄𝔅ℭ𝔇𝔈𝔉𝔊ℌℑ𝔍𝔎𝔏𝔐𝔑𝔒𝔓𝔔ℜ𝔖𝔗𝔘𝔙𝔚𝔛𝔜ℨ𝔞𝔟𝔠𝔡𝔢𝔣𝔤𝔥𝔦𝔧𝔨𝔩𝔪𝔫𝔬𝔭𝔮𝔯𝔰𝔱𝔲𝔳𝔴𝔵𝔶𝔷0123456789"
+            },
+            {
+                name: "Печатная машинка",
+                map: "𝙰𝙱𝙲𝙳𝙴𝙵𝙶𝙷𝙸𝙹𝙺𝙻𝙼𝙽𝙾𝙿𝚀𝚁𝚂𝚃𝚄𝚅𝚆𝚇𝚈𝚉𝚊𝚋𝚌𝚍𝚎𝚏𝚐𝚑𝚒𝚓𝚔𝚕𝚖𝚗𝚘𝚙𝚚𝚛𝚜𝚝𝚞𝚟𝚠𝚡𝚢𝚣𝟶𝟷𝟸𝟹𝟺𝟻𝟼𝟽𝟾𝟿"
+            },
+            {
+                name: "В кружочках",
+                map: "ⒶⒷⒸⒹⒺⒻⒼⒽⒾⒿⓀⓁⓂⓃⓄⓅⓆⓇⓈⓉⓊⓋⓌⓍⓎⓏⓐⓑⓒⓓⓔⓕⓖⓗⓘⓙⓚⓛⓜⓝⓞⓟⓠⓡⓢⓣⓤⓥⓦⓧⓨⓩ⓪①②③④⑤⑥⑦⑧⑨"
+            },
+            {
+                name: "В квадратах",
+                map: "🄰🄱🄲🄳🄴🄵🄶🄷🄸🄹🄺🄻🄼🄽🄾🄿🅀🅁🅂🅃🅄🅅🅆🅇🅈🅉🄰🄱🄲🄳🄴🄵🄶🄷🄸🄹🄺🄻🄼🄽🄾🄿🅀🅁🅂🅃🅄🅅🅆🅇🅈🅉0123456789"
+            },
+            {
+                name: "Маленькие заглавные",
+                map: "ᴀʙᴄᴅᴇғɢʜɪᴊᴋʟᴍɴᴏᴘǫʀsᴛᴜᴠᴡxʏᴢᴀʙᴄᴅᴇғɢʜɪᴊᴋʟᴍɴᴏᴘǫʀsᴛᴜᴠᴡxʏᴢ0123456789"
+            }
+        ];
+
+        const frames = [
+            { name: "Крылья", prefix: "꧁༺ ", suffix: " ༻꧂" },
+            { name: "Звезды", prefix: "★彡 ", suffix: " 彡★" },
+            { name: "Корона", prefix: "♛ ", suffix: " ♛" },
+            { name: "Молнии", prefix: "⚡ ", suffix: " ⚡" },
+            { name: "Скобки", prefix: "『 ", suffix: " 』" },
+            { name: "Минимализм", prefix: "• ", suffix: " •" }
+        ];
+
+        function convertText(text, targetMap) {
+            const targetArr = Array.from(targetMap);
+            return Array.from(text).map(char => {
+                const index = baseAlpha.indexOf(char);
+                return index !== -1 && targetArr[index] ? targetArr[index] : char;
+            }).join('');
+        }
+
+        function copyText(text, btn) {
+            navigator.clipboard.writeText(text).then(() => {
+                if (tg && tg.HapticFeedback) {
+                    tg.HapticFeedback.notificationOccurred('success');
+                }
+                const oldText = btn.innerText;
+                btn.innerText = "Готово!";
+                setTimeout(() => btn.innerText = oldText, 1200);
+            });
+        }
+
+        function renderFonts() {
+            const rawText = document.getElementById('userInput').value.trim();
+            const text = rawText || "Telegram Style";
+            const list = document.getElementById('fontsList');
+            list.innerHTML = "";
+
+            frames.forEach(frame => {
+                const res = frame.prefix + text + frame.suffix;
+                createCard(frame.name, res, list);
+            });
+
+            styles.forEach(style => {
+                const res = convertText(text, style.map);
+                createCard(style.name, res, list);
+            });
+        }
+
+        function createCard(title, resultText, container) {
+            const card = document.createElement('div');
+            card.className = 'card';
+
+            const info = document.createElement('div');
+            const nameDiv = document.createElement('div');
+            nameDiv.className = 'font-name';
+            nameDiv.textContent = title;
+
+            const previewDiv = document.createElement('div');
+            previewDiv.className = 'font-preview';
+            previewDiv.textContent = resultText;
+
+            info.appendChild(nameDiv);
+            info.appendChild(previewDiv);
+
+            const btn = document.createElement('button');
+            btn.className = 'copy-btn';
+            btn.innerText = 'Копировать';
+            btn.onclick = () => copyText(resultText, btn);
+
+            card.appendChild(info);
+            card.appendChild(btn);
+            container.appendChild(card);
+        }
+
+        renderFonts();
+    </script>
+</body>
+      </html>
+      
