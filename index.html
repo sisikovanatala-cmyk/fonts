@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Генератор шрифтов</title>
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <title>Генератор шрифтов и ников</title>
+    <script src="https://telegram.org"></script>
     <style>
         :root {
             --bg-color: var(--tg-theme-bg-color, #ffffff);
@@ -25,17 +25,17 @@
         }
 
         h2 {
-            margin: 0 0 12px 0;
+            margin: 0 0 14px 0;
             font-size: 20px;
             text-align: center;
         }
 
-        .input-box {
-            position: sticky;
-            top: 0;
-            background-color: var(--bg-color);
-            padding-bottom: 12px;
-            z-index: 10;
+        label {
+            display: block;
+            font-size: 13px;
+            color: var(--hint-color);
+            margin-bottom: 6px;
+            font-weight: 500;
         }
 
         input {
@@ -48,76 +48,97 @@
             color: var(--text-color);
             box-sizing: border-box;
             outline: none;
+            margin-bottom: 16px;
         }
 
         input:focus {
             border-color: var(--btn-color);
         }
 
-        .hint {
-            font-size: 12px;
-            color: var(--hint-color);
-            margin-top: 6px;
-            text-align: center;
+        .styles-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin-bottom: 18px;
         }
 
-        .list {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            margin-top: 8px;
-        }
-
-        .card {
+        .style-chip {
             background-color: var(--secondary-bg);
-            padding: 14px;
-            border-radius: 12px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .font-preview {
-            font-size: 17px;
-            word-break: break-word;
-            line-height: 1.4;
-        }
-
-        .font-name {
-            font-size: 11px;
-            color: var(--hint-color);
-            margin-bottom: 4px;
-        }
-
-        .copy-btn {
-            background-color: var(--btn-color);
-            color: var(--btn-text);
-            border: none;
-            padding: 8px 14px;
-            border-radius: 8px;
+            color: var(--text-color);
+            border: 2px solid transparent;
+            padding: 10px 8px;
+            border-radius: 10px;
             font-size: 14px;
             font-weight: 500;
             cursor: pointer;
-            flex-shrink: 0;
+            text-align: center;
+            transition: all 0.15s;
+        }
+
+        .style-chip.active {
+            border-color: var(--btn-color);
+            background-color: rgba(51, 144, 236, 0.12);
+            color: var(--btn-color);
+            font-weight: 600;
+        }
+
+        .result-box {
+            background-color: var(--secondary-bg);
+            padding: 16px;
+            border-radius: 14px;
+            text-align: center;
+            margin-bottom: 14px;
+            border: 1px dashed var(--hint-color);
+        }
+
+        .result-label {
+            font-size: 12px;
+            color: var(--hint-color);
+            margin-bottom: 8px;
+        }
+
+        .result-text {
+            font-size: 20px;
+            font-weight: 500;
+            word-break: break-word;
+            min-height: 28px;
+            user-select: all;
+        }
+
+        .main-copy-btn {
+            width: 100%;
+            background-color: var(--btn-color);
+            color: var(--btn-text);
+            border: none;
+            padding: 15px;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
             transition: opacity 0.2s;
         }
 
-        .copy-btn:active {
-            opacity: 0.7;
+        .main-copy-btn:active {
+            opacity: 0.75;
         }
     </style>
 </head>
 <body>
 
-    <h2>✨ Красивые шрифты</h2>
+    <h2>✨ Конструктор красивого ника</h2>
 
-    <div class="input-box">
-        <input type="text" id="userInput" placeholder="Введи ник или текст..." oninput="renderFonts()">
-        <div class="hint">Кириллица лучше всего работает в рамках и декоре, латиница — во всех стилях</div>
+    <label for="userInput">1. Впиши ник (на русском или английском):</label>
+    <input type="text" id="userInput" placeholder="Например: Саша или Shadow..." oninput="updatePreview()">
+
+    <label>2. Выбери стиль шрифта или рамку:</label>
+    <div class="styles-grid" id="stylesGrid"></div>
+
+    <div class="result-box">
+        <div class="result-label">Готовый результат:</div>
+        <div class="result-text" id="resultOutput">꧁༺ Твой Ник ༻꧂</div>
     </div>
 
-    <div class="list" id="fontsList"></div>
+    <button class="main-copy-btn" id="copyBtn" onclick="copyResult()">📋 Скопировать ник</button>
 
     <script>
         const tg = window.Telegram && window.Telegram.WebApp;
@@ -126,116 +147,147 @@
             tg.expand();
         }
 
-        const baseAlpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-        
-        const styles = [
+        const baseEn = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+        const baseRu = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдеёжзийклмнопрстуфхцчшщъыьэюя";
+
+        const fontOptions = [
             {
-                name: "Жирный (Serif)",
-                map: "𝐀𝐁𝐂𝐃𝐄𝐅𝐆𝐇𝐈𝐉𝐊𝐋𝐌𝐍𝐎𝐏𝐐𝐑𝐒𝐓𝐔𝐕𝐖𝐗𝐘𝐙𝐚𝐛𝐜𝐝𝐞𝐟𝐠𝐡𝐢𝐣𝐤𝐥𝐦𝐧𝐨𝐩𝐪𝐫𝐬𝐭𝐮𝐯𝐰𝐱𝐲𝐳𝟎𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗"
+                name: "꧁༺ Крылья ༻꧂",
+                type: "frame",
+                prefix: "꧁༺ ",
+                suffix: " ༻꧂"
             },
             {
-                name: "Курсив (Italic)",
-                map: "𝐴𝐵𝐶𝐷𝐸𝐹𝐺𝐻𝐼𝐽𝐾𝐿𝑀𝑁𝑂𝑃𝑄𝑅𝑆𝑇𝑈𝑉𝑊𝑋𝑌𝑍𝑎𝑏𝑐𝑑𝑒𝑓𝑔ℎ𝑖𝑗𝑘𝑙𝑚𝑛𝑜𝑝𝑞𝑟𝑠𝑡𝑢𝑣𝑤𝑥𝑦𝑧0123456789"
+                name: "★彡 Звезды 彡★",
+                type: "frame",
+                prefix: "★彡 ",
+                suffix: " 彡★"
             },
             {
-                name: "Рукописный (Script)",
-                map: "𝓐𝓑𝓒𝓓𝓔𝓕𝓖𝓗𝓘𝓙𝓚𝓛𝓜𝓝𝓞𝓟𝓠𝓡𝓢𝓣𝓤𝓥𝓦𝓧𝓨𝓩𝓪𝓫𝓬𝓭𝓮𝓯𝓰𝓱𝓲𝓳𝓴𝓵𝓶𝓷𝓸𝓹𝓺𝓻𝓼𝓽𝓾𝓿𝔀𝔁𝔂𝔃0123456789"
+                name: "♛ Корона ♛",
+                type: "frame",
+                prefix: "♛ ",
+                suffix: " ♛"
             },
             {
-                name: "Готический (Fraktur)",
-                map: "𝔄𝔅ℭ𝔇𝔈𝔉𝔊ℌℑ𝔍𝔎𝔏𝔐𝔑𝔒𝔓𝔔ℜ𝔖𝔗𝔘𝔙𝔚𝔛𝔜ℨ𝔞𝔟𝔠𝔡𝔢𝔣𝔤𝔥𝔦𝔧𝔨𝔩𝔪𝔫𝔬𝔭𝔮𝔯𝔰𝔱𝔲𝔳𝔴𝔵𝔶𝔷0123456789"
+                name: "『 Скобки 』",
+                type: "frame",
+                prefix: "『 ",
+                suffix: " 』"
             },
             {
-                name: "Печатная машинка",
-                map: "𝙰𝙱𝙲𝙳𝙴𝙵𝙶𝙷𝙸𝙹𝙺𝙻𝙼𝙽𝙾𝙿𝚀𝚁𝚂𝚃𝚄𝚅𝚆𝚇𝚈𝚉𝚊𝚋𝚌𝚍𝚎𝚏𝚐𝚑𝚒𝚓𝚔𝚕𝚖𝚗𝚘𝚙𝚚𝚛𝚜𝚝𝚞𝚟𝚠𝚡𝚢𝚣𝟶𝟷𝟸𝟹𝟺𝟻𝟼𝟽𝟾𝟿"
+                name: "А̶Б̶В̶ Зачеркнутый",
+                type: "combining",
+                char: "\u0336"
             },
             {
-                name: "В кружочках",
-                map: "ⒶⒷⒸⒹⒺⒻⒼⒽⒾⒿⓀⓁⓂⓃⓄⓅⓆⓇⓈⓉⓊⓋⓌⓍⓎⓏⓐⓑⓒⓓⓔⓕⓖⓗⓘⓙⓚⓛⓜⓝⓞⓟⓠⓡⓢⓣⓤⓥⓦⓧⓨⓩ⓪①②③④⑤⑥⑦⑧⑨"
+                name: "А̲Б̲В̲ Подчеркнутый",
+                type: "combining",
+                char: "\u0332"
             },
             {
-                name: "В квадратах",
-                map: "🄰🄱🄲🄳🄴🄵🄶🄷🄸🄹🄺🄻🄼🄽🄾🄿🅀🅁🅂🅃🅄🅅🅆🅇🅈🅉🄰🄱🄲🄳🄴🄵🄶🄷🄸🄹🄺🄻🄼🄽🄾🄿🅀🅁🅂🅃🅄🅅🅆🅇🅈🅉0123456789"
+                name: "А Б В Разрядка",
+                type: "spaced"
             },
             {
-                name: "Маленькие заглавные",
-                map: "ᴀʙᴄᴅᴇғɢʜɪᴊᴋʟᴍɴᴏᴘǫʀsᴛᴜᴠᴡxʏᴢᴀʙᴄᴅᴇғɢʜɪᴊᴋʟᴍɴᴏᴘǫʀsᴛᴜᴠᴡxʏᴢ0123456789"
+                name: "А҈Б҈В҈ В искрах",
+                type: "combining",
+                char: "\u0489"
+            },
+            {
+                name: "ᗩБᗷ Округлый",
+                type: "dual_map",
+                enMap: "ᗩᗷᑕᗪEᖴGᕼIᒍKᒪᗰᑎOᑭᑫᖇᔕTᑌᐯᗯ᙭YᘔᗩᗷᑕᗪEᖴGᕼIᒍKᒪᗰᑎOᑭᑫᖇᔕTᑌᐯᗯ᙭Yᘔ0123456789",
+                ruMap: "ᗩБᗷГДЕЁЖЗИЙКЛМНОПᑭᑕTYФXЦЧШЩЪЫЬЭЮЯᗩбвгдеёжзийклмнопᑭcтуфxцчшщъыьэюя"
+            },
+            {
+                name: "₳Б฿ Декор-знаки",
+                type: "dual_map",
+                enMap: "₳฿₵ĐɆ₣₲ⱧłJ₭Ⱡ₥₦Ø₱QⱤ₴₮ɄV₩ӾɎⱫ₳฿₵ĐɆ₣₲ⱧłJ₭Ⱡ₥₦Ø₱QⱤ₴₮ɄV₩ӾɎⱫ0123456789",
+                ruMap: "₳Б฿ГΔɆɆЖӠИЙҞΛМ₦ØП₱₵₮У₣ӾЦЧШЩЪЫЬЭЮЯ₳бвгΔɇɇжӡийҟλм₦øп₱₵₮у₣Ӿцчшщъыьэюя"
+            },
+            {
+                name: "𝕬𝕭𝕮 Готика / Стиль",
+                type: "dual_map",
+                enMap: "𝕬𝕭𝕮𝕯𝕰𝕱𝕲𝕳𝕴𝕵𝕶𝕷𝕸𝕹𝕺𝕻𝕼𝕽𝕾𝕿𝖀𝖁𝖂𝖃𝖄𝖅𝖆𝖇𝖈𝖉𝖊𝖋𝖌𝖍𝖎𝖏𝖐𝖑𝖒𝖓𝖔𝖕𝖖𝖗𝖘𝖙𝖚𝖛𝖜𝖝𝖞𝖟𝟎𝟏𝟐𝟑𝟒𝟓𝟔𝟕𝟖𝟗",
+                ruMap: "𝕬Ƃ𝕭ГΔ𝕰ЁЖӠИЙҜЛМ𝕳𝕺ПƤ𝕮𝕿УФ𝖃ЦЧШЩЪЫЬЭЮЯ𝖆бвгδ𝖊ёжӡийкλмн𝖔пр𝖈туф𝖝цчшщъыьэюя"
+            },
+            {
+                name: "ＡＢＣ Широкий",
+                type: "dual_map",
+                enMap: "ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ０１２３４５６７８９",
+                ruMap: "А Б В Г Д Е Ё Ж З И Й К Л М Н О П Р С Т У Ф Х Ц Ч Ш Щ Ъ Ы Ь Э Ю Я а б в г д е ё ж з и й к л м н о п р с т у ф х ц ч ш щ ъ ы ь э ю я"
             }
         ];
 
-        const frames = [
-            { name: "Крылья", prefix: "꧁༺ ", suffix: " ༻꧂" },
-            { name: "Звезды", prefix: "★彡 ", suffix: " 彡★" },
-            { name: "Корона", prefix: "♛ ", suffix: " ♛" },
-            { name: "Молнии", prefix: "⚡ ", suffix: " ⚡" },
-            { name: "Скобки", prefix: "『 ", suffix: " 』" },
-            { name: "Минимализм", prefix: "• ", suffix: " •" }
-        ];
+        let selectedIndex = 0;
 
-        function convertText(text, targetMap) {
-            const targetArr = Array.from(targetMap);
-            return Array.from(text).map(char => {
-                const index = baseAlpha.indexOf(char);
-                return index !== -1 && targetArr[index] ? targetArr[index] : char;
-            }).join('');
+        function initButtons() {
+            const grid = document.getElementById('stylesGrid');
+            grid.innerHTML = "";
+            fontOptions.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.className = 'style-chip' + (idx === selectedIndex ? ' active' : '');
+                btn.textContent = opt.name;
+                btn.onclick = () => {
+                    selectedIndex = idx;
+                    document.querySelectorAll('.style-chip').forEach((el, i) => {
+                        el.classList.toggle('active', i === selectedIndex);
+                    });
+                    updatePreview();
+                };
+                grid.appendChild(btn);
+            });
         }
 
-        function copyText(text, btn) {
-            navigator.clipboard.writeText(text).then(() => {
+        function transformText(text, option) {
+            if (option.type === "frame") {
+                return option.prefix + text + option.suffix;
+            }
+            if (option.type === "combining") {
+                return Array.from(text).map(c => c === ' ' ? ' ' : c + option.char).join('');
+            }
+            if (option.type === "spaced") {
+                return Array.from(text).join(' ');
+            }
+            if (option.type === "dual_map") {
+                const enArr = Array.from(option.enMap);
+                const ruArr = option.ruMap.includes(' ') ? option.ruMap.split(' ') : Array.from(option.ruMap);
+                return Array.from(text).map(char => {
+                    const enIdx = baseEn.indexOf(char);
+                    if (enIdx !== -1 && enArr[enIdx]) return enArr[enIdx];
+                    const ruIdx = baseRu.indexOf(char);
+                    if (ruIdx !== -1 && ruArr[ruIdx]) return ruArr[ruIdx];
+                    return char;
+                }).join('');
+            }
+            return text;
+        }
+
+        function updatePreview() {
+            const raw = document.getElementById('userInput').value.trim();
+            const text = raw || "Твой Ник";
+            const formatted = transformText(text, fontOptions[selectedIndex]);
+            document.getElementById('resultOutput').textContent = formatted;
+        }
+
+        function copyResult() {
+            const resultText = document.getElementById('resultOutput').textContent;
+            const btn = document.getElementById('copyBtn');
+            navigator.clipboard.writeText(resultText).then(() => {
                 if (tg && tg.HapticFeedback) {
                     tg.HapticFeedback.notificationOccurred('success');
                 }
-                const oldText = btn.innerText;
-                btn.innerText = "Готово!";
-                setTimeout(() => btn.innerText = oldText, 1200);
+                btn.textContent = "✅ Скопировано в буфер!";
+                setTimeout(() => {
+                    btn.textContent = "📋 Скопировать ник";
+                }, 1500);
             });
         }
 
-        function renderFonts() {
-            const rawText = document.getElementById('userInput').value.trim();
-            const text = rawText || "Telegram Style";
-            const list = document.getElementById('fontsList');
-            list.innerHTML = "";
-
-            frames.forEach(frame => {
-                const res = frame.prefix + text + frame.suffix;
-                createCard(frame.name, res, list);
-            });
-
-            styles.forEach(style => {
-                const res = convertText(text, style.map);
-                createCard(style.name, res, list);
-            });
-        }
-
-        function createCard(title, resultText, container) {
-            const card = document.createElement('div');
-            card.className = 'card';
-
-            const info = document.createElement('div');
-            const nameDiv = document.createElement('div');
-            nameDiv.className = 'font-name';
-            nameDiv.textContent = title;
-
-            const previewDiv = document.createElement('div');
-            previewDiv.className = 'font-preview';
-            previewDiv.textContent = resultText;
-
-            info.appendChild(nameDiv);
-            info.appendChild(previewDiv);
-
-            const btn = document.createElement('button');
-            btn.className = 'copy-btn';
-            btn.innerText = 'Копировать';
-            btn.onclick = () => copyText(resultText, btn);
-
-            card.appendChild(info);
-            card.appendChild(btn);
-            container.appendChild(card);
-        }
-
-        renderFonts();
+        initButtons();
+        updatePreview();
     </script>
 </body>
-      </html>
-      
+</html>
+
